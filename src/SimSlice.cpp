@@ -37,7 +37,8 @@
 // idle agent at least one turn, and the allowance after catching up is a
 // minimum: the pass that crosses it runs to its end. Paused frames count as
 // caught up at once (the sim clock is stopped, so no new cycles start), and so
-// get one round plus the allowance; the stock game spends the whole slice.
+// get one round and no allowance; the stock game spends the whole 33 ms slice,
+// which holds a paused city at 30 fps.
 //
 // Two patches, both 5-byte jumps to naked stubs:
 //   0x00703F18  8D 9E 90 01 00 00     lea ebx, [esi+0x190]            loop entry -> OnTickBegin
@@ -585,7 +586,10 @@ namespace SimSlice
 			}
 			if (gTick.caughtUpAt == kNotCaughtUp) gTick.caughtUpAt = elapsed;
 			if (gOptions.earlyExitMs < 0) return kContinue;
-			if (elapsed - gTick.caughtUpAt < static_cast<uint32_t>(gOptions.earlyExitMs)) return kContinue;
+			// Paused frames get no allowance: an idle cycle that is still in progress continues in the next
+			// frame, which starts at once, and the allowance alone would hold the frame rate near 350 fps.
+			uint32_t const allowance = gTick.paused ? 0 : static_cast<uint32_t>(gOptions.earlyExitMs);
+			if (elapsed - gTick.caughtUpAt < allowance) return kContinue;
 
 			if (gMinFrameTicks > 0)
 			{
